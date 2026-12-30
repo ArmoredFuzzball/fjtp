@@ -143,6 +143,7 @@ export class FJTPServer {
   public server: Server;
   private clientOptions?: FJTPClientOptions;
   private connections = new WeakMap<Socket, FJTPConnection>();
+  private probe?: Socket | undefined; // checks whether a server answers before listening
 
   constructor(options: FJTPServerOptions = {}, connectionListener?: (socket: FJTPConnection) => void) {
     if (options instanceof Function) connectionListener = options as any;
@@ -175,19 +176,28 @@ export class FJTPServer {
   };
 
   public listen(path: string, listeningListener?: (() => void)): this {
-    const listen = () => this.server.listen(path, listeningListener);
+    if (this.probe) throw new Error('listen() was already called');
+    // Given a missing path or a number, listen(path) would open a network port. listen({ path }) throws.
+    const listen = () => this.server.listen({ path }, listeningListener);
     // Windows named pipes leave no file behind
-    if (process.platform === 'win32' || !existsSync(path) || !lstatSync(path).isSocket()) {
+    if (process.platform === 'win32' || this.server.listening || !existsSync(path) || !lstatSync(path).isSocket()) {
       listen();
       return this;
     }
     // Remove a socket file left by a previous run, but only if no server answers on it. Otherwise listen() reports EADDRINUSE.
-    const probe = createConnection(path);
-    probe.on('connect', () => {
+    const probe = this.probe = createConnection({ path });
+    const stopProbe = () => {
+      this.server.off('close', stopProbe);
+      this.probe = undefined;
       probe.destroy();
+    };
+    this.server.on('close', stopProbe); // closed before it started listening
+    probe.on('connect', () => {
+      stopProbe();
       listen();
     });
     probe.on('error', (error: NodeJS.ErrnoException) => {
+      stopProbe();
       try {
         if (error.code === 'ECONNREFUSED') unlinkSync(path);
       } catch {} // listen() reports the problem

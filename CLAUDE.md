@@ -17,7 +17,7 @@ node test/probe2.js                # print what a pending call does on disconnec
 node test/bench.js <buildDir> <out.json> [rounds=5] [ms=1000]
 ```
 
-There is no linter. Tests use `node:test`. `codec.test.js` imports `src/codec.ts` directly, so it needs a Node version that strips types; the other test files import `test/build/`, so rebuild that after every source change or they test old code. Some `listen()` tests are platform-specific and skipped elsewhere; the leftover-socket test only runs on Linux and macOS. GitHub Actions runs `npm test` on Linux, macOS and Windows for every push (`.github/workflows/test.yml`). Always pass the test files: a bare `node --test` also runs the probes and benchmark in `test/`. The probes print results for reading; they have no assertions and always exit 0. Don't pipe `probe.js` into `head`: its `uncaughtException` handler loops forever on the broken pipe. Probes and benchmark use Windows named pipe paths (`\\.\pipe\...`), so they need a path change to run elsewhere.
+There is no linter. Tests use `node:test`. `codec.test.js` imports `src/codec.ts` directly, so it needs a Node version that strips types; the other test files import `test/build/`, so rebuild that after every source change or they test old code. Some `listen()` tests are platform-specific and skipped elsewhere; the leftover-socket tests only run on Linux and macOS. GitHub Actions runs `npm test` on Linux, macOS and Windows for every push (`.github/workflows/test.yml`). Always pass the test files: a bare `node --test` also runs the probes and benchmark in `test/`. The probes print results for reading; they have no assertions and always exit 0. Don't pipe `probe.js` into `head`: its `uncaughtException` handler loops forever on the broken pipe. Probes and benchmark use Windows named pipe paths (`\\.\pipe\...`), so they need a path change to run elsewhere.
 
 ### Benchmarking
 
@@ -60,7 +60,9 @@ When the socket closes, all pending calls reject with `Connection closed`. `rpc(
 
 Client and server must use the same `payloadCodecOptions`; nothing is negotiated. The codec constructor throws on options that would break every message: a `headerSize` below 4 (the length always takes 4 bytes) or not a whole number, and encodings that cannot carry JSON, such as `hex`. A server creates its codecs only when clients connect, so `wrapListener` also creates one up front; without that, bad options would crash the server on its first connection. On the server, `clientOptions` given to the `FJTPServer` constructor apply to every `onConnection()` handler unless that call passes its own, which replace them entirely. With several listeners, the options of the first one registered apply. The `ascii` encoding corrupts non-ASCII text.
 
-On Linux and macOS a killed server leaves its socket file behind. When one exists, `listen()` connects to it first and deletes it only on `ECONNREFUSED`, so in that case listening starts asynchronously. In every other case it calls `server.listen()` anyway: that reports `EADDRINUSE` for a running server, and lets `cluster` workers share one socket.
+On Linux and macOS a killed server leaves its socket file behind. When one exists, `listen()` connects to it first and deletes it only on `ECONNREFUSED`, so in that case listening starts asynchronously. In every other case it calls `server.listen()` anyway: that reports `EADDRINUSE` for a running server, and lets `cluster` workers share one socket. Node doesn't know the server is starting while that check runs, so `probe` holds the check's connection: closing the server cancels it, and a second `listen()` throws `listen() was already called`.
+
+Pass the path to Node as `{ path }`, never on its own: `server.listen(undefined)` or `server.listen(48123)` opens a TCP port on every network interface.
 
 ## Known issues
 

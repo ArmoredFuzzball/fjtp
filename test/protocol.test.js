@@ -110,18 +110,60 @@ test('listen() on a pipe in use emits an error and leaves the running server alo
   assert.equal(connections, 0);
 });
 
-test('listen() replaces a socket left behind by a killed server', {
-  skip: process.platform === 'win32' && 'Windows pipes leave no file behind',
-}, async (t) => {
+const needsSocketFile = { skip: process.platform === 'win32' && 'Windows pipes leave no file behind' };
+
+// Kills a server so that its socket file stays behind, and returns the path.
+async function leaveSocketBehind(t) {
   const path = socketPath();
+  t.after(() => fs.rmSync(path, { force: true }));
   const script = "require('net').createServer().listen(process.argv[1], () => console.log('ready'))";
   const child = spawn(process.execPath, ['-e', script, path]);
   await once(child.stdout, 'data');
   child.kill('SIGKILL');
   await once(child, 'exit');
   assert.ok(fs.lstatSync(path).isSocket(), 'the killed server should leave its socket');
+  return path;
+}
 
+test('listen() replaces a socket left behind by a killed server', needsSocketFile, async (t) => {
+  const path = await leaveSocketBehind(t);
   assert.equal(await listen(t, path), undefined);
+});
+
+test('closing a server while listen() checks a leftover socket keeps it closed', needsSocketFile, async (t) => {
+  const path = await leaveSocketBehind(t);
+  const server = new FJTPServer().on('error', () => {});
+  t.after(() => server.server.close());
+  server.listen(path);
+  server.server.close();
+  await sleep(50); // time for the check to finish
+  assert.equal(server.server.listening, false);
+});
+
+test('calling listen() again throws and leaves the server running', needsSocketFile, async (t) => {
+  const path = await leaveSocketBehind(t);
+  const server = new FJTPServer().onConnection(handleWith((message) => message));
+  const client = new FJTPClient().on('error', () => {});
+  t.after(() => {
+    client.socket.destroy();
+    server.server.close();
+    server.server.unref(); // or a server that still starts would keep the test process running
+  });
+  server.listen(path);
+  assert.throws(() => server.listen(path), { message: 'listen() was already called' });
+  await once(server.server, 'listening');
+  assert.throws(() => server.listen(path), { code: 'ERR_SERVER_ALREADY_LISTEN' });
+
+  client.connect(path);
+  assert.equal(await client.rpc('hello', 1000), 'hello');
+});
+
+test('listen() refuses a missing path or a port number instead of opening a network port', (t) => {
+  for (const path of [undefined, null, '', 0, 48123, '48123']) {
+    const server = new FJTPServer();
+    t.after(() => server.server.close());
+    assert.throws(() => server.listen(path), { code: 'ERR_INVALID_ARG_VALUE' });
+  }
 });
 
 const withEncoding = (encoding) => ({ UDSInterfaceOptions: { payloadCodecOptions: { encoding } } });

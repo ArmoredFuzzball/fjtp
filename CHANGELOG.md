@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.0.2 - 2026-12-30
+
+### Security
+
+- `listen()` no longer opens a network port when the path is missing. `undefined` or `null`, for example from an environment variable that isn't set, made the server listen on a random TCP port on every network interface and answer requests there. A number, or text such as `'48123'`, opened that port. All of these now throw an error. Earlier versions are affected too, so upgrade if your path could be missing.
+
+If you used `listen()` with a port number on purpose, that no longer works: FJTP only listens on Unix sockets and Windows named pipes.
+
+### Fixed
+
+Both of these came with 3.0.1 and only happened on Linux and macOS, when there was already a socket file at the path:
+
+- A server closed right after `listen()` no longer starts anyway.
+- Calling `listen()` a second time throws an error you can catch, instead of crashing the process.
+
 ## 3.0.1 - 2026-12-30
 
 Fixes for servers on Linux and macOS. Windows is not affected.
