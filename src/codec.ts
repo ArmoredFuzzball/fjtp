@@ -14,6 +14,10 @@ export default class PayloadCodec {
     this.buffer = Buffer.alloc(0); // leftover bytes between pushes
   }
 
+  public reset(): void {
+    this.buffer = Buffer.alloc(0);
+  }
+
   public encode(payload: string) {
     const bodyLen = Buffer.byteLength(payload, this.ENCODING);
     const out = Buffer.allocUnsafe(this.HEADER_BYTES + bodyLen);

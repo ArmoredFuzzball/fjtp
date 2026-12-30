@@ -38,6 +38,10 @@ export default class UDSInterface {
     });
   }
 
+  public reset(): void {
+    this.codec.reset();
+  }
+
   public connect(path: string, connectionListener?: () => void): this {
     this.socket.connect(path, connectionListener);
     return this;

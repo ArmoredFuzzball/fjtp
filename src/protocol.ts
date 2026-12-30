@@ -23,10 +23,12 @@ export class FJTPClient {
     this.socket = this.network.socket;
     this.requestCounter = 0;
     this.network.read(this.processResponse.bind(this));
-    this.socket.on('close', this.rejectPendingRequests.bind(this));
+    this.socket.on('close', this.cleanUpConnection.bind(this));
   }
 
-  private rejectPendingRequests(): void {
+  private cleanUpConnection(): void {
+    if (!this.socket.destroyed) return; // new, or already reconnecting
+    this.network.reset();
     const requests = Object.values(this.pendingRequests);
     this.pendingRequests = {};
     for (const { timeout, reject } of requests) {
@@ -74,6 +76,7 @@ export class FJTPClient {
   }
 
   public connect(path: string, connectionListener?: () => void): this {
+    this.cleanUpConnection(); // "close" may not have fired yet
     this.network.connect(path, connectionListener);
     return this;
   }
