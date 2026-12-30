@@ -105,9 +105,16 @@ class FJTPConnection extends FJTPClient {
     try {
       const response = await this.handler(request[1]);
       this.network.write([request[0], response]);
-    } catch (error: any) {
-      const errorString = error instanceof Error ? error.toString() : String(error);
-      this.network.write([request[0], errorString, true]);
+    } catch (error) {
+      this.network.write([request[0], this.describeError(error), true]);
+    }
+  }
+
+  private describeError(error: unknown): string {
+    try {
+      return String(error instanceof Error && error.name === 'Error' ? error.message : error);
+    } catch {
+      return 'Unknown error'; // some values cannot be converted to a string
     }
   }
 
