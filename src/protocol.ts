@@ -44,7 +44,7 @@ export class FJTPClient {
       timeout: setTimeout(() => {
         delete this.pendingRequests[id];
         reject(new Error("RPC timeout"));
-      }, timeoutMs)
+      }, Math.min(timeoutMs, 2 ** 31 - 1)) // setTimeout cannot wait any longer than this
     };
   }
 
@@ -65,8 +65,8 @@ export class FJTPClient {
     const { connecting, pending, writable } = this.socket;
     if (!connecting && (pending || !writable)) return Promise.reject(new Error('Not connected'));
     const requestId = this.requestCounter++;
-    this.network.write([requestId, data]);
     return new Promise((resolve, reject) => {
+      this.network.write([requestId, data]); // rejects if data cannot be serialized
       this.addPendingRequest(requestId, resolve, reject, timeoutMs);
     });
   }
