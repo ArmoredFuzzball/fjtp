@@ -1,5 +1,5 @@
 import { Server, type Socket, type ServerOpts } from "net";
-import { existsSync, unlinkSync } from "fs";
+import { existsSync, lstatSync, unlinkSync } from "fs";
 import UDSInterface, { type UDSInterfaceOptions } from "./network.js";
 
 interface PendingRequest {
@@ -132,7 +132,8 @@ export class FJTPServer {
   };
 
   public listen(path: string, listeningListener?: (() => void)): this {
-    if (existsSync(path)) unlinkSync(path);
+    // Remove a socket file left by a previous run. Windows named pipes leave none.
+    if (process.platform !== 'win32' && existsSync(path) && lstatSync(path).isSocket()) unlinkSync(path);
     this.server.listen(path, listeningListener);
     return this;
   }
