@@ -104,12 +104,20 @@ class FJTPConnection extends FJTPClient {
   }
 
   private async processRequest(request: any): Promise<void> {
-    if (!this.handler) return this.network.write([request[0], 'No request handler', true]);
+    if (!this.handler) return this.sendError(request[0], 'No request handler');
     try {
       const response = await this.handler(request[1]);
       this.network.write([request[0], response]);
     } catch (error) {
-      this.network.write([request[0], this.describeError(error), true]);
+      this.sendError(request[0], this.describeError(error));
+    }
+  }
+
+  private sendError(requestId: unknown, message: string): void {
+    try {
+      this.network.write([requestId, message, true]);
+    } catch (error) { // the id or message is too long to send
+      this.socket.destroy(new Error('Could not send a reply', { cause: error }));
     }
   }
 
