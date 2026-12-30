@@ -23,6 +23,16 @@ export class FJTPClient {
     this.socket = this.network.socket;
     this.requestCounter = 0;
     this.network.read(this.processResponse.bind(this));
+    this.socket.on('close', this.rejectPendingRequests.bind(this));
+  }
+
+  private rejectPendingRequests(): void {
+    const requests = Object.values(this.pendingRequests);
+    this.pendingRequests = {};
+    for (const { timeout, reject } of requests) {
+      clearTimeout(timeout);
+      reject(new Error('Connection closed'));
+    }
   }
 
   private addPendingRequest(id: number, resolve: (value: any) => void, reject: (reason: Error) => void, timeoutMs: number) {
@@ -49,6 +59,8 @@ export class FJTPClient {
   }
 
   public rpc(data: any, timeoutMs: number = 5000): Promise<any> {
+    const { connecting, pending, writable } = this.socket;
+    if (!connecting && (pending || !writable)) return Promise.reject(new Error('Not connected'));
     const requestId = this.requestCounter++;
     this.network.write([requestId, data]);
     return new Promise((resolve, reject) => {
