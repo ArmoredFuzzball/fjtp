@@ -68,7 +68,7 @@ export class FJTPClient {
 }
 
 class FJTPConnection extends FJTPClient {
-  private handler?: (data: any) => void;
+  private handler?: (data: any) => any;
 
   constructor(socket: Socket, clientOptions: FJTPClientOptions = {}) {
     super(clientOptions);
@@ -84,10 +84,10 @@ class FJTPConnection extends FJTPClient {
     throw new Error('FJTPConnection instances are already connected.');
   }
 
-  private processRequest(request: any): void {
+  private async processRequest(request: any): Promise<void> {
     if (!this.handler) return;
     try {
-      const response = this.handler(request[1]);
+      const response = await this.handler(request[1]);
       this.network.write([request[0], response]);
     } catch (error: any) {
       const errorString = error instanceof Error ? error.toString() : String(error);
@@ -95,7 +95,7 @@ class FJTPConnection extends FJTPClient {
     }
   }
 
-  public onRequest(handler: (data: any) => void): void {
+  public onRequest(handler: (data: any) => any): void {
     this.handler = handler;
   }
 }
