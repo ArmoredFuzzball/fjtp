@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.1 - 2026-12-30
+
+Fixes for servers on Linux and macOS. Windows is not affected.
+
+### Fixed
+
+- A second server started on the same path no longer takes over a running server's clients. It now emits an `EADDRINUSE` error, and the first server keeps working.
+- Servers with several `cluster` workers can now be reached. Before, each new worker deleted the socket the others were using.
+- `listen()` no longer throws when a leftover socket file can't be deleted. The server emits an `error` event instead.
+
+When there is already a socket file at the path, `listen()` now connects to it briefly to see whether a server answers. A running server will see that as a client connecting and leaving.
+
 ## 3.0.0 - 2026-12-30
 
 This release fixes several ways one bad message or call could crash a client or server. Some of the fixes change behaviour you may rely on, so check the breaking changes before upgrading.

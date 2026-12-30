@@ -1,4 +1,4 @@
-import { Server, type Socket, type ServerOpts } from "net";
+import { createConnection, Server, type Socket, type ServerOpts } from "net";
 import { existsSync, lstatSync, unlinkSync } from "fs";
 import PayloadCodec from "./codec.js";
 import UDSInterface, { type UDSInterfaceOptions } from "./network.js";
@@ -175,9 +175,24 @@ export class FJTPServer {
   };
 
   public listen(path: string, listeningListener?: (() => void)): this {
-    // Remove a socket file left by a previous run. Windows named pipes leave none.
-    if (process.platform !== 'win32' && existsSync(path) && lstatSync(path).isSocket()) unlinkSync(path);
-    this.server.listen(path, listeningListener);
+    const listen = () => this.server.listen(path, listeningListener);
+    // Windows named pipes leave no file behind
+    if (process.platform === 'win32' || !existsSync(path) || !lstatSync(path).isSocket()) {
+      listen();
+      return this;
+    }
+    // Remove a socket file left by a previous run, but only if no server answers on it. Otherwise listen() reports EADDRINUSE.
+    const probe = createConnection(path);
+    probe.on('connect', () => {
+      probe.destroy();
+      listen();
+    });
+    probe.on('error', (error: NodeJS.ErrnoException) => {
+      try {
+        if (error.code === 'ECONNREFUSED') unlinkSync(path);
+      } catch {} // listen() reports the problem
+      listen();
+    });
     return this;
   }
 }

@@ -60,11 +60,13 @@ When the socket closes, all pending calls reject with `Connection closed`. `rpc(
 
 Client and server must use the same `payloadCodecOptions`; nothing is negotiated. The codec constructor throws on options that would break every message: a `headerSize` below 4 (the length always takes 4 bytes) or not a whole number, and encodings that cannot carry JSON, such as `hex`. A server creates its codecs only when clients connect, so `wrapListener` also creates one up front; without that, bad options would crash the server on its first connection. On the server, `clientOptions` given to the `FJTPServer` constructor apply to every `onConnection()` handler unless that call passes its own, which replace them entirely. With several listeners, the options of the first one registered apply. The `ascii` encoding corrupts non-ASCII text.
 
+On Linux and macOS a killed server leaves its socket file behind. When one exists, `listen()` connects to it first and deletes it only on `ECONNREFUSED`, so in that case listening starts asynchronously. In every other case it calls `server.listen()` anyway: that reports `EADDRINUSE` for a running server, and lets `cluster` workers share one socket.
+
 ## Known issues
 
-Reproduced at `5eda877`. Remove entries as they are fixed.
+Remove entries as they are fixed.
 
-- On Linux and macOS, `FJTPServer.listen()` can't tell a running server's socket from a leftover one, so a second server on the same path silently takes it over (from reading the code, not reproduced).
+- On Linux and macOS, two servers that start at the same moment on a leftover socket can both think they are listening (3 of 15 tries on Linux): one can delete the socket the other has just created.
 - There is no message size limit: a peer can make the receiver hold up to 4 GB, because a message that is too long is only rejected once all of it has arrived.
 
 ## Conventions

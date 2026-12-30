@@ -526,3 +526,19 @@ test('a reply that cannot be sent closes only its own connection', async (t) => 
   await once(other, 'close', { signal: AbortSignal.timeout(1000) });
   assert.equal(await client.rpc('hello', 1000), 'hello');
 });
+
+test('a second server on the same path is refused and the first keeps working', async (t) => {
+  const path = socketPath();
+  const first = new FJTPServer().onConnection(handleWith(() => 'first')).listen(path);
+  const client = new FJTPClient().on('error', () => {});
+  t.after(() => {
+    client.socket.destroy();
+    first.server.close();
+  });
+  await once(first.server, 'listening');
+  const error = await listen(t, path);
+  assert.equal(error?.code, 'EADDRINUSE');
+
+  client.connect(path);
+  assert.equal(await client.rpc('who', 1000), 'first');
+});
