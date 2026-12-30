@@ -24,10 +24,12 @@ export default class PayloadCodec {
 
   public decode(chunk: Buffer, callback: (payload: string) => void) {
     // fast path for a single complete payload
-    let frameSize = this.HEADER_BYTES + chunk.readUInt32BE(0);
-    if (chunk.length === frameSize) {
-      const payloadBuf = chunk.subarray(this.HEADER_BYTES, frameSize);
-      return callback(payloadBuf.toString(this.ENCODING));
+    if (this.buffer.length === 0 && chunk.length >= this.HEADER_BYTES) {
+      const frameSize = this.HEADER_BYTES + chunk.readUInt32BE(0);
+      if (chunk.length === frameSize) {
+        const payloadBuf = chunk.subarray(this.HEADER_BYTES, frameSize);
+        return callback(payloadBuf.toString(this.ENCODING));
+      }
     }
     // // medium path for n complete payloads with leftover
     // if (this.buffer.length === 0) while (chunk.length > frameSize) {
