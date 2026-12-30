@@ -4,7 +4,7 @@ This simple library provides a fast and efficient way to communicate between dif
 <h2>Performance</h2>
 For small to medium payloads, this library offers extremely high speed communication with minimal overhead, considerably higher bandwidth and lower latency than popular alternatives.
 <br>
-NOTE: For larger payloads (more than ~256 KB), popular HTTP-based libraries start to quickly outperform this library by a large margin, as their protocol overhead no longer dominates at that scale and actually starts helping.
+NOTE: The advantage shrinks as payloads grow, because converting the JSON then takes most of the time. In the benchmarks below, FJTP is about 5 times as fast for the smallest payloads and about 1.4 times as fast at 768 KB, the largest size tested.
 
 <h3>Benchmarks</h3>
 
@@ -15,6 +15,7 @@ NOTE: For larger payloads (more than ~256 KB), popular HTTP-based libraries star
       <th rowspan="2">Payload<br>size (KB)</th>
       <th colspan="2">Req/sec</th>
       <th colspan="2">Latency (ms)</th>
+      <th rowspan="2">Speedup</th>
     </tr>
     <tr>
       <th>Fastify</th>
@@ -24,28 +25,28 @@ NOTE: For larger payloads (more than ~256 KB), popular HTTP-based libraries star
     </tr>
   </thead>
   <tbody>
-    <tr><td>~0</td><td>15,400</td><td>121,000</td><td>0.065</td><td>0.008</td></tr>
-    <tr><td>0.5</td><td>14,400</td><td>96,000</td><td>0.070</td><td>0.010</td></tr>
-    <tr><td>1</td><td>13,500</td><td>84,500</td><td>0.074</td><td>0.012</td></tr>
-    <tr><td>2</td><td>12,900</td><td>67,000</td><td>0.078</td><td>0.015</td></tr>
-    <tr><td>4</td><td>11,700</td><td>49,000</td><td>0.086</td><td>0.021</td></tr>
-    <tr><td>8</td><td>10,500</td><td>32,000</td><td>0.096</td><td>0.030</td></tr>
-    <tr><td>12</td><td>9,100</td><td>23,500</td><td>0.110</td><td>0.041</td></tr>
-    <tr><td>16</td><td>8,000</td><td>19,300</td><td>0.126</td><td>0.052</td></tr>
-    <tr><td>24</td><td>6,300</td><td>14,000</td><td>0.158</td><td>0.071</td></tr>
-    <tr><td>32</td><td>5,000</td><td>10,000</td><td>0.200</td><td>0.100</td></tr>
-    <tr><td>48</td><td>4,300</td><td>9,000</td><td>0.230</td><td>0.112</td></tr>
-    <tr><td>64</td><td>2,900</td><td>5,800</td><td>0.340</td><td>0.172</td></tr>
-    <tr><td>72</td><td>2,800</td><td>5,700</td><td>0.351</td><td>0.176</td></tr>
-    <tr><td>96</td><td>2,400</td><td>4,200</td><td>0.425</td><td>0.240</td></tr>
-    <tr><td>128</td><td>1,300</td><td>1,800</td><td>0.745</td><td>0.570</td></tr>
-    <tr><td>256</td><td>800</td><td>800</td><td>1.300</td><td>1.200</td></tr>
-    <tr><td>512</td><td>400</td><td>400</td><td>2.370</td><td>2.550</td></tr>
-    <tr><td>768</td><td>300</td><td>200</td><td>3.480</td><td>4.100</td></tr>
+    <tr><td>~0</td><td>12,700</td><td>68,800</td><td>0.065</td><td>0.014</td><td>5.4×</td></tr>
+    <tr><td>0.5</td><td>11,800</td><td>53,800</td><td>0.068</td><td>0.017</td><td>4.6×</td></tr>
+    <tr><td>1</td><td>12,500</td><td>49,100</td><td>0.066</td><td>0.018</td><td>3.9×</td></tr>
+    <tr><td>2</td><td>11,500</td><td>39,100</td><td>0.073</td><td>0.023</td><td>3.4×</td></tr>
+    <tr><td>4</td><td>9,620</td><td>29,100</td><td>0.084</td><td>0.031</td><td>3.0×</td></tr>
+    <tr><td>8</td><td>7,740</td><td>19,100</td><td>0.109</td><td>0.048</td><td>2.5×</td></tr>
+    <tr><td>12</td><td>6,510</td><td>14,700</td><td>0.133</td><td>0.064</td><td>2.3×</td></tr>
+    <tr><td>16</td><td>5,410</td><td>11,100</td><td>0.162</td><td>0.084</td><td>2.1×</td></tr>
+    <tr><td>24</td><td>4,080</td><td>8,370</td><td>0.216</td><td>0.113</td><td>2.1×</td></tr>
+    <tr><td>32</td><td>3,580</td><td>6,490</td><td>0.249</td><td>0.149</td><td>1.8×</td></tr>
+    <tr><td>48</td><td>2,970</td><td>4,740</td><td>0.307</td><td>0.206</td><td>1.6×</td></tr>
+    <tr><td>64</td><td>1,860</td><td>3,220</td><td>0.467</td><td>0.296</td><td>1.7×</td></tr>
+    <tr><td>72</td><td>1,990</td><td>3,060</td><td>0.485</td><td>0.320</td><td>1.5×</td></tr>
+    <tr><td>96</td><td>1,580</td><td>2,230</td><td>0.606</td><td>0.431</td><td>1.4×</td></tr>
+    <tr><td>128</td><td>1,130</td><td>1,610</td><td>0.804</td><td>0.593</td><td>1.4×</td></tr>
+    <tr><td>256</td><td>579</td><td>881</td><td>1.504</td><td>1.092</td><td>1.5×</td></tr>
+    <tr><td>512</td><td>245</td><td>366</td><td>3.709</td><td>2.595</td><td>1.5×</td></tr>
+    <tr><td>768</td><td>183</td><td>263</td><td>5.245</td><td>3.611</td><td>1.4×</td></tr>
   </tbody>
 </table>
 
-*Test conducted with FJTP 2.0.1, Fastify 5.7.4, Node.js v24.14.0*
+*Test conducted with FJTP 3.0.0, Fastify 5.12.10, Node.js v26.15.1 on Windows, where FJTP uses named pipes. Each call sends a JSON object and gets it back, one call at a time. Figures are medians of 5 rounds and are not comparable with earlier versions of this table, which used a different test.*
 
 FJTP is best suited for scenarios where you need high bandwidth and low latency with small to medium JSON payloads (for example, a backend authentication service, which just transmits tokens or user credentials to other services).
 

@@ -1,0 +1,43 @@
+# Changelog
+
+## 3.0.0 - 2026-12-30
+
+This release fixes several ways one bad message or call could crash a client or server. Some of the fixes change behaviour you may rely on, so check the breaking changes before upgrading.
+
+The message format is unchanged: with the default options, 2.0.2 and 3.0.0 can talk to each other, so clients and servers can be upgraded separately.
+
+### Breaking changes
+
+- **Error messages no longer start with `Error: `.** When a handler throws `new Error('boom')`, the client's `error.message` is now `boom` instead of `Error: boom`. Other names are kept, as in `TypeError: boom`. The text comes from the server, so it changes when the server is upgraded.
+- **`connect()` throws `Already connected or connecting`** when the client already has a connection or is making one. To reconnect, call it from a `close` handler, not an `end` handler. Retry timers should stop once connected.
+- **`rpc()` always reports failure by rejecting.** Data that can't be serialized used to throw straight away. If you catch that with `try`/`catch`, make sure the call is awaited.
+- **Calls fail sooner, with new messages.** These cases used to end in `RPC timeout`:
+  - `Not connected`: the client has no connection.
+  - `Connection closed`: the connection dropped while the call was waiting.
+  - `No request handler`: the server hasn't called `onRequest()` for that connection yet.
+- **All `onConnection()` listeners now share one connection object.** If several of them call `onRequest()`, only the last handler runs. Before, they all ran. If they pass different `clientOptions`, those of the first listener apply.
+- **`clientOptions` given to `new FJTPServer()` now apply to `onConnection()` listeners.** They used to be ignored there. If you set them, make sure your clients use the same `payloadCodecOptions`. Options passed to `onConnection()` itself still take priority.
+- **Options that break every message are refused** when you create a client or add a connection listener: a `headerSize` below 4 or not a whole number, the `hex` and `base64` encodings, and unknown encodings.
+- **`listen()` only removes leftover socket files.** If the path is any other kind of file, the server emits an `error` event. Before, the file was deleted.
+
+### Fixed
+
+Crashes:
+
+- A message that isn't valid, or is too long for Node.js to turn into a string (about 512 million characters), now closes only the connection it came from, with an `error` event. As before, every client and connection needs an `error` listener, or that event will stop the process.
+- A message whose first 4 bytes arrive in separate pieces is now read correctly.
+- A reply with an unexpected id, such as `"toString"`, is now ignored by the client.
+- Half a reply left over from a dropped connection no longer breaks the client after it reconnects.
+- An error reply that is too long to send now closes that connection. Before, the server crashed.
+- A handler can now throw any value. Those that can't be turned into text reach the client as `Unknown error`.
+
+Other fixes:
+
+- Retrying after a failed connection no longer repeats requests. Before, the `connect()` callback ran once for every earlier failed attempt as well, and calls that had already failed could still reach the server.
+- Request handlers can be `async`. Before, the client received `{}` instead of the result, and a rejected promise crashed the server.
+- Timeouts longer than about 24.8 days, including `Infinity`, no longer expire at once. They now wait 24.8 days, the longest Node.js supports.
+- `connection.socket` on the server is now the real socket instead of an unused one.
+
+### Faster
+
+- Large messages take less time to receive. In a test sending a message back and forth, one call at a time, 1 MB messages were about 1.3 times as fast as in 2.0.2, and 4 MB messages about 2.1 times.

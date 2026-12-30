@@ -1,10 +1,15 @@
 {
   "name": "@armoredfuzzball/fjtp",
   "description": "Node.js interprocess communication with JSON",
-  "version": "2.0.2",
+  "version": "3.0.0",
   "type": "module",
   "main": "dist/protocol.js",
   "types": "dist/protocol.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "CHANGELOG.md"
+  ],
   "exports": {
     ".": {
       "types": "./dist/protocol.d.ts",
@@ -15,7 +20,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git://ArmoredFuzzball/fjtp.git"
+    "url": "git+https://github.com/ArmoredFuzzball/fjtp.git"
   },
   "homepage": "https://github.com/ArmoredFuzzball/fjtp#readme",
   "license": "MIT",
@@ -39,6 +44,7 @@
     "typescript": "^7.1.2"
   },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "tsc --outDir test/build && node --test \"test/*.test.js\""
   }
 }
