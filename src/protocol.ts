@@ -88,7 +88,7 @@ class FJTPConnection extends FJTPClient {
 
   constructor(socket: Socket, clientOptions: FJTPClientOptions = {}) {
     super(clientOptions);
-    this.network.socket = socket;
+    this.socket = this.network.socket = socket;
     this.network.read(this.processRequest.bind(this));
   }
 
