@@ -101,7 +101,7 @@ class FJTPConnection extends FJTPClient {
   }
 
   private async processRequest(request: any): Promise<void> {
-    if (!this.handler) return;
+    if (!this.handler) return this.network.write([request[0], 'No request handler', true]);
     try {
       const response = await this.handler(request[1]);
       this.network.write([request[0], response]);
@@ -124,6 +124,7 @@ interface FJTPServerOptions {
 export class FJTPServer {
   public server: Server;
   private clientOptions?: FJTPClientOptions;
+  private connections = new WeakMap<Socket, FJTPConnection>();
 
   constructor(options: FJTPServerOptions = {}, connectionListener?: (socket: FJTPConnection) => void) {
     if (options instanceof Function) connectionListener = options as any;
@@ -144,8 +145,13 @@ export class FJTPServer {
 
   private wrapListener(listener: (socket: FJTPConnection) => void, options?: FJTPClientOptions): (rawSocket: Socket) => void {
     return (rawSocket: Socket) => {
-      const customSocket = new FJTPConnection(rawSocket, options);
-      listener(customSocket);
+      // all listeners share one connection, so a request is only handled once
+      let connection = this.connections.get(rawSocket);
+      if (!connection) {
+        connection = new FJTPConnection(rawSocket, options);
+        this.connections.set(rawSocket, connection);
+      }
+      listener(connection);
     };
   };
 
