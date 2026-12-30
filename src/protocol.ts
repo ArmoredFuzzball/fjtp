@@ -77,6 +77,8 @@ export class FJTPClient {
   }
 
   public connect(path: string, connectionListener?: () => void): this {
+    const { connecting, pending } = this.socket;
+    if (connecting || !pending) throw new Error('Already connected or connecting');
     this.cleanUpConnection(); // "close" may not have fired yet
     this.network.connect(path, connectionListener);
     return this;
