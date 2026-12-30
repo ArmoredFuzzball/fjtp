@@ -50,6 +50,7 @@ export class FJTPClient {
 
   private processResponse(response: any): void {
     const requestId = response[0];
+    if (typeof requestId !== 'number') return; // built-in names like "toString" are not calls
     const pending = this.pendingRequests[requestId];
     if (!pending) return; // No pending request with this ID
 
@@ -57,7 +58,7 @@ export class FJTPClient {
     delete this.pendingRequests[requestId];
 
     if (!response[2]) pending.resolve(response[1]);
-    else pending.reject(new Error(response[1]));
+    else pending.reject(new Error(typeof response[1] === 'string' ? response[1] : 'Unknown error'));
   }
 
   public rpc(data: any, timeoutMs: number = 5000): Promise<any> {
