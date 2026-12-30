@@ -23,18 +23,17 @@ export default class UDSInterface {
 
   public read(listener: (payload: any) => void): void {
     this.socket.on('data', (data: Buffer) => {
-      this.codec.decode(data, (decoded) => {
-        if (this.socket.destroyed) return; // an earlier message was invalid
-        let payload: any;
-        try {
-          payload = JSON.parse(decoded);
+      try {
+        this.codec.decode(data, (decoded) => {
+          if (this.socket.destroyed) return; // closed while handling an earlier message
+          const payload = JSON.parse(decoded);
           if (!Array.isArray(payload)) throw new TypeError('Message is not an array');
-        } catch (error) {
-          this.socket.destroy(new Error('Received an invalid message', { cause: error }));
-          return;
-        }
-        listener(payload);
-      });
+          listener(payload);
+        });
+      } catch (error) {
+        this.codec.reset();
+        this.socket.destroy(new Error('Received an invalid message', { cause: error }));
+      }
     });
   }
 
