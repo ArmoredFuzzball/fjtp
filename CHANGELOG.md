@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- Messages no longer contain leftover memory when `headerSize` is above 4. The extra header bytes were never cleared, so they could hold parts of other messages, including those of other clients. The default `headerSize` of 4 is not affected. Each side only clears what it sends, so upgrade both clients and servers.
+
 ## 3.0.2 - 2026-12-30
 
 ### Security

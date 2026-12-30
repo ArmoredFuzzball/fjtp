@@ -29,6 +29,7 @@ export default class PayloadCodec {
     const bodyLen = Buffer.byteLength(payload, this.ENCODING);
     const out = Buffer.allocUnsafe(this.HEADER_BYTES + bodyLen);
     out.writeUInt32BE(bodyLen, 0);
+    if (this.HEADER_BYTES > 4) out.fill(0, 4, this.HEADER_BYTES); // allocUnsafe leaves data from earlier messages there
     out.write(payload, this.HEADER_BYTES, bodyLen, this.ENCODING);
     return out;
   }

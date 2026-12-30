@@ -48,7 +48,7 @@ node test/compare.js <folder with fastify installed> <out.json> 5 300
 
 Three layers, each wrapping the one below:
 
-- `src/codec.ts`: framing. Each message is a 4-byte big-endian length followed by the encoded body. `decode` collects chunks in a list and joins them only once a whole header or frame has arrived (`needed`). Joining on every chunk would make the cost grow quadratically with message size. One codec instance holds the receive state of one connection.
+- `src/codec.ts`: framing. Each message is a 4-byte big-endian length followed by the encoded body. `decode` collects chunks in a list and joins them only once a whole header or frame has arrived (`needed`). Joining on every chunk would make the cost grow quadratically with message size. `encode` uses `allocUnsafe` for speed, so it must write every byte it sends, including the extra ones when `headerSize` is above 4. Anything it skips can hold data from another connection's messages. One codec instance holds the receive state of one connection.
 - `src/network.ts`: `UDSInterface` pairs a `net.Socket` with a codec and does the JSON conversion. A message that is not a JSON array, or is too long for a JavaScript string (about 512 million characters), destroys that socket with an `error` event, so connections need an `error` listener. The `try` in `read` covers decoding, parsing and the listener, so listeners must not throw synchronously for other reasons.
 - `src/protocol.ts`: the package entry point, exporting `FJTPClient` and `FJTPServer`.
 

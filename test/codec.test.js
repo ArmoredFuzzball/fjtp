@@ -90,3 +90,15 @@ test('valid options carry a message', () => {
     assert.deepEqual(received, [message]);
   }
 });
+
+test('a header longer than 4 bytes does not contain leftover memory', (t) => {
+  const message = '[0,"hello"]';
+  const allocUnsafe = Buffer.allocUnsafe;
+  t.mock.method(Buffer, 'allocUnsafe', (size) => allocUnsafe(size).fill('secret'));
+  const frame = new PayloadCodec({ headerSize: 16 }).encode(message);
+  t.mock.restoreAll();
+
+  assert.deepEqual(frame.subarray(4, 16), Buffer.alloc(12));
+  assert.equal(frame.readUInt32BE(0), message.length);
+  assert.equal(frame.toString('utf8', 16), message);
+});
