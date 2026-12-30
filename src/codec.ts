@@ -14,6 +14,9 @@ export default class PayloadCodec {
     this.HEADER_BYTES = payloadCodecOptions.headerSize ?? 4;
     this.ENCODING = payloadCodecOptions.encoding ?? "utf-8";
     this.needed = this.HEADER_BYTES;
+    if (!Number.isInteger(this.HEADER_BYTES) || this.HEADER_BYTES < 4) throw new RangeError('headerSize must be a whole number of at least 4');
+    // hex and base64 turn bytes into text, so they cannot carry JSON
+    if (Buffer.from('[]', this.ENCODING).toString(this.ENCODING) !== '[]') throw new TypeError(`The ${this.ENCODING} encoding cannot carry JSON`);
   }
 
   public reset(): void {

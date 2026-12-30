@@ -1,5 +1,6 @@
 import { Server, type Socket, type ServerOpts } from "net";
 import { existsSync, lstatSync, unlinkSync } from "fs";
+import PayloadCodec from "./codec.js";
 import UDSInterface, { type UDSInterfaceOptions } from "./network.js";
 
 interface PendingRequest {
@@ -153,6 +154,7 @@ export class FJTPServer {
   }
 
   private wrapListener(listener: (socket: FJTPConnection) => void, options?: FJTPClientOptions): (rawSocket: Socket) => void {
+    new PayloadCodec(options?.UDSInterfaceOptions?.payloadCodecOptions); // throws here if the options are invalid, not when a client connects
     return (rawSocket: Socket) => {
       // all listeners share one connection, so a request is only handled once
       let connection = this.connections.get(rawSocket);
