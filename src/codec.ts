@@ -6,16 +6,20 @@ export interface PayloadCodecOptions {
 export default class PayloadCodec {
   private HEADER_BYTES: number;
   private ENCODING: BufferEncoding;
-  private buffer: Buffer<ArrayBuffer>;
+  private chunks: Buffer[] = []; // received but not yet decoded
+  private received = 0; // total bytes in chunks
+  private needed: number; // bytes required before decoding can continue
 
   constructor(payloadCodecOptions: PayloadCodecOptions = {}) {
     this.HEADER_BYTES = payloadCodecOptions.headerSize ?? 4;
     this.ENCODING = payloadCodecOptions.encoding ?? "utf-8";
-    this.buffer = Buffer.alloc(0); // leftover bytes between pushes
+    this.needed = this.HEADER_BYTES;
   }
 
   public reset(): void {
-    this.buffer = Buffer.alloc(0);
+    this.chunks = [];
+    this.received = 0;
+    this.needed = this.HEADER_BYTES;
   }
 
   public encode(payload: string) {
@@ -27,30 +31,23 @@ export default class PayloadCodec {
   }
 
   public decode(chunk: Buffer, callback: (payload: string) => void) {
-    // fast path for a single complete payload
-    if (this.buffer.length === 0 && chunk.length >= this.HEADER_BYTES) {
-      const frameSize = this.HEADER_BYTES + chunk.readUInt32BE(0);
-      if (chunk.length === frameSize) {
-        const payloadBuf = chunk.subarray(this.HEADER_BYTES, frameSize);
-        return callback(payloadBuf.toString(this.ENCODING));
+    // collect chunks, and only join them once there is something to decode
+    this.chunks.push(chunk);
+    this.received += chunk.length;
+    if (this.received < this.needed) return;
+    let buffer = this.chunks.length === 1 ? chunk : Buffer.concat(this.chunks, this.received);
+    this.needed = this.HEADER_BYTES;
+    while (buffer.length >= this.HEADER_BYTES) {
+      const frameSize = this.HEADER_BYTES + buffer.readUInt32BE(0);
+      if (buffer.length < frameSize) {
+        this.needed = frameSize; // no full payload yet
+        break;
       }
-    }
-    // // medium path for n complete payloads with leftover
-    // if (this.buffer.length === 0) while (chunk.length > frameSize) {
-    //   const payloadBuf = chunk.subarray(this.HEADER_BYTES, frameSize);
-    //   callback(payloadBuf.toString(this.ENCODING));
-    //   chunk = chunk.subarray(frameSize);
-    //   frameSize = this.HEADER_BYTES + chunk.readUInt32BE(0);
-    // }
-    // slow path for fragmented payloads
-    // append incoming fragment to our current buffer
-    this.buffer = Buffer.concat([this.buffer, chunk]);
-    while (this.buffer.length > this.HEADER_BYTES) {
-      const frameSize = this.HEADER_BYTES + this.buffer.readUInt32BE(0);
-      if (this.buffer.length < frameSize) return; // no full payload yet
-      const payloadBuf = this.buffer.subarray(this.HEADER_BYTES, frameSize);
+      const payloadBuf = buffer.subarray(this.HEADER_BYTES, frameSize);
       callback(payloadBuf.toString(this.ENCODING));
-      this.buffer = this.buffer.subarray(frameSize);
+      buffer = buffer.subarray(frameSize);
     }
+    this.chunks = buffer.length > 0 ? [buffer] : [];
+    this.received = buffer.length;
   }
 }
