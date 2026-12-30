@@ -107,13 +107,15 @@ interface FJTPServerOptions {
 
 export class FJTPServer {
   public server: Server;
+  private clientOptions?: FJTPClientOptions;
 
   constructor(options: FJTPServerOptions = {}, connectionListener?: (socket: FJTPConnection) => void) {
     if (options instanceof Function) connectionListener = options as any;
+    this.clientOptions = options.clientOptions;
     this.server = new Server(options.serverOptions, connectionListener ? this.wrapListener(connectionListener, options.clientOptions) : undefined);
   }
 
-  public onConnection(connectionListener: (socket: FJTPConnection) => void, clientOptions?: FJTPClientOptions): this {
+  public onConnection(connectionListener: (socket: FJTPConnection) => void, clientOptions = this.clientOptions): this {
     this.server.on('connection', this.wrapListener(connectionListener, clientOptions));
     return this;
   }

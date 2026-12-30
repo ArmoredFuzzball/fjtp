@@ -52,14 +52,20 @@ FJTP is best suited for scenarios where you need high bandwidth and low latency 
 <h2>Security</h2>
 Unix Domain Sockets are not exposed to the network. Instead, they are files in the file system. This typically makes them more secure than communication over localhost. Care should still be taken to ensure that the folder which contains the Unix Domain Socket file is properly permissioned and accessible only to trusted users. This helps prevent unauthorized access to the communication channel.
 
+<h2>Windows</h2>
+On Windows, Node.js uses named pipes instead of Unix Domain Sockets. The examples below work the same way, but the socket path must be a pipe path:
+
+```js
+const SOCKET_PATH = '\\\\.\\pipe\\my_socket';
+```
+
 <h2>Server Example</h2>
 
 ```js
-import { FJTPServer } from 'fjtp';
+import { FJTPServer } from '@armoredfuzzball/fjtp';
 const SOCKET_PATH = './secure_directory/my_socket.sock';
 
-const options = { clientOptions: { UDSInterfaceOptions: { payloadCodecOptions: { encoding: 'ascii' } } } };
-const server = new FJTPServer(options);
+const server = new FJTPServer();
 
 // Handle incoming connections
 server.onConnection((socket) => {
@@ -88,14 +94,22 @@ server.onConnection((socket) => {
 server.listen(SOCKET_PATH, () => console.log(`Server listening on ${SOCKET_PATH}`));
 ```
 
+Request handlers can also be `async`. The client receives the resolved value, or an error if the promise rejects. Requests can overlap, so a slow handler does not hold up later ones:
+
+```js
+socket.onRequest(async (message) => {
+  const user = await findUser(message.id);
+  return { user };
+});
+```
+
 <h2>Client Example</h2>
 
 ```js
-import { FJTPClient } from 'fjtp';
+import { FJTPClient } from '@armoredfuzzball/fjtp';
 const SOCKET_PATH = './secure_directory/my_socket.sock';
 
-const options = { UDSInterfaceOptions: { payloadCodecOptions: { encoding: 'ascii' } } };
-const socket = new FJTPClient(options);
+const socket = new FJTPClient();
 
 // Handle socket errors
 socket.on('error', (error) => {
