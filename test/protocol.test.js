@@ -732,3 +732,35 @@ test('the listen() callback runs once after failed attempts', async (t) => {
   await sleep(10);
   assert.deepEqual(calls, ['three']);
 });
+
+// Without an "error" listener, an error here would crash the server.
+for (const [name, finish] of [['returns', () => 'late'], ['throws', () => { throw new Error('late'); }]]) {
+  test(`a handler that ${name} after the connection has ended causes no error on the server`, { timeout: 10_000 }, async (t) => {
+    const path = socketPath();
+    const errors = [];
+    const closed = Promise.withResolvers();
+    const server = new FJTPServer().onConnection((connection) => {
+      connection.on('error', (error) => errors.push(error));
+      connection.on('close', closed.resolve);
+      connection.onRequest(async () => {
+        await once(connection.socket, 'end');
+        await new Promise(setImmediate); // the server ends its side now, but the socket is not closed yet
+        return finish();
+      });
+    });
+    const client = new FJTPClient().on('error', () => {});
+    t.after(() => {
+      client.close();
+      server.close();
+    });
+    server.listen(path);
+    await once(server.server, 'listening');
+    client.connect(path);
+    await once(client.socket, 'connect');
+    const reply = client.rpc('request', 5000);
+    client.socket.end();
+    await assert.rejects(reply, /Connection closed/);
+    await closed.promise;
+    assert.deepEqual(errors, []);
+  });
+}

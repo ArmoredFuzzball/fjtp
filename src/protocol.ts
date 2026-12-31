@@ -117,6 +117,7 @@ class FJTPConnection extends FJTPClient {
     if (!this.handler) return this.sendError(request[0], 'No request handler');
     try {
       const response = await this.handler(request[1]);
+      if (this.socket.writableEnded) return; // too late to reply
       this.network.write([request[0], response]);
     } catch (error) {
       this.sendError(request[0], this.describeError(error));
@@ -124,6 +125,7 @@ class FJTPConnection extends FJTPClient {
   }
 
   private sendError(requestId: unknown, message: string): void {
+    if (this.socket.writableEnded) return; // too late to reply
     try {
       this.network.write([requestId, message, true]);
     } catch (error) { // the id or message is too long to send

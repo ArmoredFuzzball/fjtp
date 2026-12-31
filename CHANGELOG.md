@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.3 - 2026-12-31
+
+### Fixed
+
+- A request handler that finishes just after its connection has ended no longer causes an `ERR_STREAM_WRITE_AFTER_END` error on the server, which crashed servers without an `error` listener. Since 3.2.2, this could happen when a client called `socket.end()` while a handler was still running. Since 3.0.0, it happened when a handler called `connection.socket.end()` itself.
+
 ## 3.2.2 - 2026-12-30
 
 ### Fixed
