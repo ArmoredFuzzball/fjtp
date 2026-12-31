@@ -52,6 +52,22 @@ NOTE: The advantage shrinks as payloads grow, because converting the JSON then t
 
 FJTP is best suited for scenarios where you need high bandwidth and low latency with small to medium JSON payloads (for example, a backend authentication service, which just transmits tokens or user credentials to other services).
 
+<h3>Getting the most speed</h3>
+
+**Make small calls at the same time.** The table shows one call at a time, but a client can have many waiting at once. With 1 KB messages, 32 calls at a time handled about 5 times as many per second as one by one:
+
+```js
+// slower: each call waits for the one before it
+for (const id of ids) await socket.rpc({ id });
+
+// faster: all calls are sent right away
+const users = await Promise.all(ids.map((id) => socket.rpc({ id })));
+```
+
+The gain shrinks as messages grow, and there is little or none from about 64 KB. Send very long lists in parts: every call's timeout starts when you make it, and all of them take up memory until they are answered.
+
+**Use a recent Node.js version.** In our tests on Windows, Node.js 26 handled about 1.5 times as many small calls per second as Node.js 22, and nearly twice as many with 64 KB messages.
+
 <h2>Security</h2>
 Unix Domain Sockets are not exposed to the network. Instead, they are files in the file system. This typically makes them more secure than communication over localhost. Care should still be taken to ensure that the folder which contains the Unix Domain Socket file is properly permissioned and accessible only to trusted users. This helps prevent unauthorized access to the communication channel.
 
