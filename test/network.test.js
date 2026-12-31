@@ -175,3 +175,27 @@ test('many large calls at once do not leave both sides waiting for each other', 
   const replies = await Promise.all(messages.map((message) => client.rpc(message, 5000)));
   assert.ok(replies.every((reply, id) => reply === messages[id]));
 });
+
+// Windows pipes report the end of a connection late, which hides problems. TCP behaves like Unix sockets on every system.
+for (const [name, address] of [['a socket path', () => ({ path: socketPath() })], ['TCP', () => ({ port: 0, host: '127.0.0.1' })]]) {
+  test(`all requests are answered when a client ends its connection right after sending them (${name})`, { timeout: 10_000 }, async (t) => {
+    const server = new FJTPServer().onConnection((connection) => {
+      connection.on('error', () => {});
+      connection.onRequest(async (message) => message);
+    });
+    server.server.listen(address());
+    await once(server.server, 'listening');
+    const client = new FJTPClient().on('error', () => {});
+    t.after(() => {
+      client.close();
+      server.close();
+    });
+    const listening = server.server.address();
+    client.socket.connect(typeof listening === 'string' ? { path: listening } : listening);
+    await once(client.socket, 'connect');
+    const messages = Array.from({ length: 200 }, (_, id) => id);
+    const replies = Promise.all(messages.map((message) => client.rpc(message, 5000)));
+    client.socket.end();
+    assert.deepEqual(await replies, messages);
+  });
+}

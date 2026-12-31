@@ -40,16 +40,18 @@ export default class UDSInterface {
     const receive = (data: Buffer) => {
       let count = 0;
       try {
-        const finished = this.codec.decode(data, (decoded) => {
+        const rest = this.codec.decode(data, (decoded) => {
           if (this.socket.destroyed) return true; // closed while handling an earlier message
           const payload = JSON.parse(decoded);
           if (!Array.isArray(payload)) throw new TypeError('Message is not an array');
           listener(payload);
           return !limitUnsent || (++count < BATCH_SIZE && !tooMuchUnsent());
         });
-        if (finished) return;
+        if (!rest) return;
         paused = true;
         this.socket.pause();
+        // The socket must hold the rest. If we did, it would end the connection before we had handled it.
+        if (rest.length > 0) this.socket.unshift(rest);
         setImmediate(proceed);
       } catch (error) {
         this.codec.reset();
@@ -59,11 +61,15 @@ export default class UDSInterface {
     const proceed = () => {
       if (!paused || tooMuchUnsent()) return; // "drain" calls this again
       paused = false;
-      receive(Buffer.alloc(0)); // messages left from the last read
-      if (!paused) this.socket.resume();
+      this.socket.resume();
     };
     this.socket.on('data', receive);
-    if (limitUnsent) this.socket.on('drain', proceed);
+    if (!limitUnsent) return;
+    this.socket.on('drain', proceed);
+    if (this.socket.allowHalfOpen) return; // the user ends connections
+    // When the client stops sending, Node would end the connection before the last replies are written.
+    this.socket.allowHalfOpen = true;
+    this.socket.on('end', () => setImmediate(() => this.socket.end()));
   }
 
   public reset(): void {

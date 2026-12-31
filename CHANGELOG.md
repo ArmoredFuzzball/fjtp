@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.2 - 2026-12-30
+
+### Fixed
+
+- On Linux and macOS, requests are no longer dropped when a client calls `socket.end()` right after sending more than 64 of them. Only the first 64 were handled, and the other calls failed with `Connection closed`. With large replies, even fewer were answered. This came with 3.0.4, so upgrade servers running 3.0.4 to 3.2.1.
+
 ## 3.2.1 - 2026-12-30
 
 ### Fixed
