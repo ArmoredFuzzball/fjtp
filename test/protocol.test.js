@@ -764,3 +764,16 @@ for (const [name, finish] of [['returns', () => 'late'], ['throws', () => { thro
     assert.deepEqual(errors, []);
   });
 }
+
+test('a server accepts a connection listener as its only argument', async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer((connection) => connection.onRequest((message) => message));
+  const client = new FJTPClient();
+  t.after(() => {
+    client.close();
+    server.close();
+  });
+  await once(server.listen(path).server, 'listening');
+  client.connect(path);
+  assert.equal(await client.rpc('hello'), 'hello');
+});

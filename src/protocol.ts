@@ -159,8 +159,11 @@ export class FJTPServer {
   private listeningListener?: (() => void) | undefined; // waiting for the current attempt
   private probe?: Socket | undefined; // checks whether a server answers before listening
 
-  constructor(options: FJTPServerOptions = {}, connectionListener?: (socket: FJTPConnection) => void) {
-    if (options instanceof Function) connectionListener = options as any;
+  constructor(options: FJTPServerOptions | ((socket: FJTPConnection) => void) = {}, connectionListener?: (socket: FJTPConnection) => void) {
+    if (typeof options === 'function') {
+      connectionListener = options;
+      options = {};
+    }
     this.clientOptions = options.clientOptions;
     this.server = new Server(options.serverOptions);
     this.server.on('connection', (rawSocket) => {

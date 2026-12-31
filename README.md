@@ -99,6 +99,8 @@ server.listen(SOCKET_PATH, () => console.log(`Server listening on ${SOCKET_PATH}
 
 Always add an `error` listener to each connection, as above. Without one, a client that disconnects abruptly can crash the server.
 
+Call `onRequest()` right away in the `onConnection()` listener, before any `await`. Requests that arrive before a handler is set are rejected with `No request handler`. If a handler needs something that takes time to load, wait for it inside the handler, or before the server starts listening.
+
 Request handlers can also be `async`. The client receives the resolved value, or an error if the promise rejects. Requests can overlap, so a slow handler does not hold up later ones:
 
 ```js
@@ -140,6 +142,8 @@ socket.connect(SOCKET_PATH, () => {
 A call rejects with `RPC timeout` if no reply arrives within 5 seconds. To change that, pass a number of milliseconds as the second argument of `rpc()`. The longest possible timeout is about 24.8 days, which is also what `Infinity` gives you.
 
 A timeout only stops the client from waiting. The server may still handle the request, so be careful when retrying anything that must not happen twice.
+
+Calls can also time out when the client itself is too busy. If its code blocks Node.js for longer than the timeout, waiting calls reject with `RPC timeout` even if their replies have already arrived. Use a longer timeout for clients that do heavy work.
 
 <h2>Reconnecting</h2>
 A client does not reconnect by itself. When its connection is lost, waiting calls reject with `Connection closed` and new ones with `Not connected`. Call `connect()` again from a `close` handler, which also runs after a failed attempt:
@@ -187,3 +191,5 @@ server.close(() => console.log('Server closed')); // stop listening and disconne
 ```
 
 On the server, calling `close()` on a connection disconnects only that client. All of these take effect at once: calls still waiting for a reply reject with `Connection closed`, and anything not fully sent yet is lost. To avoid that, wait for your calls to finish before closing. A closed client can connect again with `connect()`.
+
+Node's own `socket.socket.end()` does not wait for your calls either. Requests that were already sent are still handled, but a call whose handler needs more than a moment usually rejects with `Connection closed`, especially on Linux and macOS.

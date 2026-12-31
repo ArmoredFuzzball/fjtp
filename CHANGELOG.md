@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.4 - 2026-12-31
+
+### Fixed
+
+- `new FJTPServer(listener)` now compiles in TypeScript. It already worked in JavaScript, but the types only accepted options as the first argument.
+
 ## 3.2.3 - 2026-12-31
 
 ### Fixed
