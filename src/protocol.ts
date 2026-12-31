@@ -152,13 +152,25 @@ export interface FJTPServerOptions {
 export class FJTPServer {
   public server: Server;
   private clientOptions?: FJTPClientOptions;
-  private connections = new Map<Socket, FJTPConnection>(); // only open ones
+  private sockets = new Set<Socket>(); // all open ones, for close()
+  private connections = new WeakMap<Socket, FJTPConnection>();
+  private listeningListener?: (() => void) | undefined; // waiting for the current attempt
   private probe?: Socket | undefined; // checks whether a server answers before listening
 
   constructor(options: FJTPServerOptions = {}, connectionListener?: (socket: FJTPConnection) => void) {
     if (options instanceof Function) connectionListener = options as any;
     this.clientOptions = options.clientOptions;
-    this.server = new Server(options.serverOptions, connectionListener ? this.wrapListener(connectionListener, options.clientOptions) : undefined);
+    this.server = new Server(options.serverOptions);
+    this.server.on('connection', (rawSocket) => {
+      this.sockets.add(rawSocket);
+      rawSocket.on('close', () => this.sockets.delete(rawSocket));
+    });
+    this.server.on('listening', () => {
+      const listener = this.listeningListener;
+      this.listeningListener = undefined;
+      listener?.call(this.server);
+    });
+    if (connectionListener) this.onConnection(connectionListener);
   }
 
   public onConnection(connectionListener: (socket: FJTPConnection) => void, clientOptions = this.clientOptions): this {
@@ -180,7 +192,6 @@ export class FJTPServer {
       if (!connection) {
         connection = new FJTPConnection(rawSocket, options);
         this.connections.set(rawSocket, connection);
-        rawSocket.on('close', () => this.connections.delete(rawSocket));
       }
       listener(connection);
     };
@@ -189,7 +200,11 @@ export class FJTPServer {
   public listen(path: string, listeningListener?: (() => void)): this {
     if (this.probe) throw new Error('listen() was already called');
     // Given a missing path or a number, listen(path) would open a network port. listen({ path }) throws.
-    const listen = () => this.server.listen({ path }, listeningListener);
+    // Node would keep the listener of a failed attempt and run it on a later one, so it is not passed on.
+    const listen = () => {
+      if (!this.server.listening) this.listeningListener = listeningListener;
+      this.server.listen({ path });
+    };
     // Windows named pipes leave no file behind
     if (process.platform === 'win32' || this.server.listening || !existsSync(path) || !lstatSync(path).isSocket()) {
       listen();
@@ -221,6 +236,6 @@ export class FJTPServer {
   public close(closeListener?: () => void): void {
     if (closeListener) this.server.once('close', closeListener);
     this.server.close();
-    for (const connection of this.connections.values()) connection.close();
+    for (const rawSocket of this.sockets) rawSocket.destroy();
   }
 }

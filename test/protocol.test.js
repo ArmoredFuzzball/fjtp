@@ -684,3 +684,51 @@ test('close() on a connection disconnects only that client', async (t) => {
   await assert.rejects(clients[0].rpc('leave', 1000), /^Error: Connection closed$/);
   assert.equal(await clients[1].rpc('hello', 1000), 'hello');
 });
+
+test('close() disconnects clients even when no onConnection() listener was added', { timeout: 10_000 }, async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer().listen(path);
+  const client = new FJTPClient().on('error', () => {});
+  t.after(() => {
+    client.socket.destroy();
+    server.server.close();
+  });
+  await once(server.server, 'listening');
+  const connected = once(server.server, 'connection');
+  client.connect(path);
+  await connected;
+  const closed = new Promise((resolve) => server.close(() => resolve('closed')));
+  assert.equal(await Promise.race([closed, sleep(1000, 'still open')]), 'closed');
+});
+
+test('the listen() callback runs once after failed attempts', async (t) => {
+  const path = socketPath();
+  const first = new FJTPServer().listen(path);
+  const server = new FJTPServer();
+  t.after(() => {
+    first.server.close();
+    server.server.close();
+  });
+  await once(first.server, 'listening');
+
+  const calls = [];
+  assert.throws(() => server.listen(undefined, () => calls.push('no path')));
+  for (const attempt of ['one', 'two']) {
+    const failed = new Promise((resolve) => server.server.once('error', resolve));
+    server.listen(path, () => calls.push(attempt));
+    assert.equal((await failed).code, 'EADDRINUSE');
+  }
+  await new Promise((resolve) => first.close(resolve));
+  await new Promise((resolve) => server.listen(path, () => {
+    calls.push('three');
+    setImmediate(resolve);
+  }));
+  assert.deepEqual(calls, ['three']);
+
+  // listening again is refused, and leaves nothing behind for the next time
+  assert.throws(() => server.listen(path, () => calls.push('already listening')));
+  await new Promise((resolve) => server.close(resolve));
+  await once(server.listen(path).server, 'listening');
+  await sleep(10);
+  assert.deepEqual(calls, ['three']);
+});

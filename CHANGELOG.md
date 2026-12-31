@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.1 - 2026-12-30
+
+### Fixed
+
+- A server's `close()` now also disconnects clients when no `onConnection()` listener was added. Before, it never finished while such a client stayed connected.
+- The `listen()` callback now runs once when an earlier attempt failed. Before, it also ran once for every failed attempt.
+
 ## 3.2.0 - 2026-12-30
 
 ### Added
