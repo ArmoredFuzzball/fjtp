@@ -6,6 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
+import { syncBuiltinESMExports } from 'node:module';
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { FJTPServer, FJTPClient } from './build/protocol.js';
@@ -128,6 +129,24 @@ async function leaveSocketBehind(t) {
 test('listen() replaces a socket left behind by a killed server', needsSocketFile, async (t) => {
   const path = await leaveSocketBehind(t);
   assert.equal(await listen(t, path), undefined);
+});
+
+test('listen() works when another server deletes a leftover socket while it looks at it', async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer();
+  t.after(() => server.close());
+  const { platform } = process;
+  t.mock.method(fs, 'existsSync', () => true); // the file is gone right after this
+  try {
+    Object.defineProperty(process, 'platform', { value: 'linux' }); // Windows skips the check
+    syncBuiltinESMExports();
+    server.listen(path);
+  } finally {
+    Object.defineProperty(process, 'platform', { value: platform });
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  }
+  await once(server.server, 'listening');
 });
 
 test('closing a server while listen() checks a leftover socket keeps it closed', needsSocketFile, async (t) => {

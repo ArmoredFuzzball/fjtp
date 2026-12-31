@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-FJTP (`@armoredfuzzball/fjtp`) is a request/response RPC library for Node.js processes on one machine, sending JSON over Unix domain sockets. Its selling point is low overhead for small to medium payloads (under ~256 KB), so changes to the send/receive path should be benchmarked. It has no runtime dependencies.
+FJTP (`@armoredfuzzball/fjtp`) is a request/response RPC library for Node.js processes on one machine, sending JSON over Unix domain sockets. Its selling point is low overhead for small to medium payloads (under ~256 KB), so changes to the send/receive path should be benchmarked. It has no runtime dependencies. The minimum is Node 22 (`engines`): on 20.0 and older, `reset()` does not stop Node from sending messages of a failed attempt after reconnecting.
 
 ## Commands
 
@@ -17,7 +17,7 @@ node test/probe2.js                # print what a pending call does on disconnec
 node test/bench.js <buildDir> <out.json> [rounds=5] [ms=1000]
 ```
 
-There is no linter. Tests use `node:test`. `codec.test.js` imports `src/codec.ts` directly, so it needs a Node version that strips types; the other test files import `test/build/`, so rebuild that after every source change or they test old code. Some `listen()` tests are platform-specific and skipped elsewhere; the leftover-socket tests only run on Linux and macOS. Windows pipes also hide bugs in how connections end, because they report it late. TCP on `127.0.0.1` behaves like Unix sockets there, so test that with `server.server.listen({ port: 0, host: '127.0.0.1' })`. GitHub Actions runs `npm test` on Linux, macOS and Windows for every push (`.github/workflows/test.yml`). Always pass the test files: a bare `node --test` also runs the probes and benchmark in `test/`. The probes print results for reading; they have no assertions and always exit 0. Don't pipe `probe.js` into `head`: its `uncaughtException` handler loops forever on the broken pipe. Probes and benchmark use Windows named pipe paths (`\\.\pipe\...`), so they need a path change to run elsewhere.
+There is no linter. Tests use `node:test`. `codec.test.js` imports `src/codec.ts` directly, so it needs a Node version that strips types; the other test files import `test/build/`, so rebuild that after every source change or they test old code. Some `listen()` tests are platform-specific and skipped elsewhere; the leftover-socket tests only run on Linux and macOS. Windows pipes also hide bugs in how connections end, because they report it late. TCP on `127.0.0.1` behaves like Unix sockets there, so test that with `server.server.listen({ port: 0, host: '127.0.0.1' })`. GitHub Actions runs `npm test` on Linux, macOS and Windows, each with Node 22 and 26, for every push (`.github/workflows/test.yml`). Always pass the test files: a bare `node --test` also runs the probes and benchmark in `test/`. The probes print results for reading; they have no assertions and always exit 0. Don't pipe `probe.js` into `head`: its `uncaughtException` handler loops forever on the broken pipe. Probes and benchmark use Windows named pipe paths (`\\.\pipe\...`), so they need a path change to run elsewhere.
 
 ### Benchmarking
 

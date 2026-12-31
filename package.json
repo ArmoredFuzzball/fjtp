@@ -1,7 +1,7 @@
 {
   "name": "@armoredfuzzball/fjtp",
   "description": "Node.js interprocess communication with JSON",
-  "version": "3.2.4",
+  "version": "3.3.0",
   "type": "module",
   "main": "dist/protocol.js",
   "types": "dist/protocol.d.ts",
@@ -24,6 +24,9 @@
   },
   "homepage": "https://github.com/ArmoredFuzzball/fjtp#readme",
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "readmeFilename": "README.md",
   "keywords": [
     "ipc",

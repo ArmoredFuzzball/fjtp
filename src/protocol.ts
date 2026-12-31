@@ -211,7 +211,7 @@ export class FJTPServer {
       this.server.listen({ path });
     };
     // Windows named pipes leave no file behind
-    if (process.platform === 'win32' || this.server.listening || !existsSync(path) || !lstatSync(path).isSocket()) {
+    if (process.platform === 'win32' || this.server.listening || !existsSync(path) || !lstatSync(path, { throwIfNoEntry: false })?.isSocket()) {
       listen();
       return this;
     }

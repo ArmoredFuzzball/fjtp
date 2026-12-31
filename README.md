@@ -1,6 +1,8 @@
 <h1>Fast JSON Transfer Protocol</h1>
 This simple library provides a fast and efficient way to communicate between different Node.js processes using JSON over Unix Domain Sockets.
 
+It requires Node.js 22 or newer.
+
 <h2>Performance</h2>
 For small to medium payloads, this library offers extremely high speed communication with minimal overhead, considerably higher bandwidth and lower latency than popular alternatives.
 <br>

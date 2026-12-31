@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.0 - 2026-12-31
+
+### Changed
+
+- The package now states that it needs Node.js 22 or newer. Older versions were never tested. On those that were tried (up to 20.0), requests from a failed connection attempt were still sent after reconnecting, even though their calls had already been rejected.
+
+### Fixed
+
+- On Linux and macOS, `listen()` no longer throws `ENOENT` when another server deletes a leftover socket file at the same moment. This could crash a server or `cluster` worker when several start at once after a crash.
+
 ## 3.2.4 - 2026-12-31
 
 ### Fixed
