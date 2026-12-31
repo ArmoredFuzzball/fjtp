@@ -1,7 +1,10 @@
 import { createConnection, Server, type Socket, type ServerOpts } from "net";
 import { existsSync, lstatSync, unlinkSync } from "fs";
-import PayloadCodec from "./codec.js";
+import PayloadCodec, { type PayloadCodecOptions } from "./codec.js";
 import UDSInterface, { type UDSInterfaceOptions } from "./network.js";
+
+// Only the type of FJTPConnection is exported: servers create the connections.
+export type { FJTPConnection, PayloadCodecOptions, UDSInterfaceOptions };
 
 interface PendingRequest {
   resolve: (value: any) => void;
@@ -9,7 +12,7 @@ interface PendingRequest {
   timeout: NodeJS.Timeout;
 }
 
-interface FJTPClientOptions {
+export interface FJTPClientOptions {
   UDSInterfaceOptions?: UDSInterfaceOptions;
 }
 
@@ -141,7 +144,7 @@ class FJTPConnection extends FJTPClient {
   }
 }
 
-interface FJTPServerOptions {
+export interface FJTPServerOptions {
   clientOptions?: FJTPClientOptions;
   serverOptions?: ServerOpts;
 }

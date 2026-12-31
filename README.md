@@ -136,6 +136,49 @@ socket.connect(SOCKET_PATH, () => {
 });
 ```
 
+<h2>Timeouts</h2>
+A call rejects with `RPC timeout` if no reply arrives within 5 seconds. To change that, pass a number of milliseconds as the second argument of `rpc()`. The longest possible timeout is about 24.8 days, which is also what `Infinity` gives you.
+
+A timeout only stops the client from waiting. The server may still handle the request, so be careful when retrying anything that must not happen twice.
+
+<h2>Reconnecting</h2>
+A client does not reconnect by itself. When its connection is lost, waiting calls reject with `Connection closed` and new ones with `Not connected`. Call `connect()` again from a `close` handler, which also runs after a failed attempt:
+
+```js
+let reconnect = true; // set this to false before you call close()
+
+socket.on('close', () => {
+  setTimeout(() => {
+    if (reconnect) socket.connect(SOCKET_PATH);
+  }, 1000);
+});
+```
+
+Calls that failed are not sent again. Calling `connect()` while the client is connected or connecting throws an error.
+
+<h2>Options</h2>
+Most programs don't need any. The message format can be changed with `payloadCodecOptions`, which must be the same on the client and the server:
+
+```js
+const clientOptions = {
+  UDSInterfaceOptions: {
+    payloadCodecOptions: { headerSize: 8, encoding: 'utf16le' }
+  }
+};
+
+const socket = new FJTPClient(clientOptions);
+const server = new FJTPServer({ clientOptions });
+```
+
+- `headerSize`: bytes in front of each message, at least 4 (the default). The first 4 hold the message length and the rest are zeros.
+- `encoding`: how text is turned into bytes, `'utf-8'` by default. `'utf16le'` also works for all text. `'latin1'` and `'ascii'` damage characters they don't support, which can even close the connection. `'hex'` and `'base64'` are refused.
+
+If the two sides don't match, calls time out or the connection closes.
+
+Options for Node.js itself can be passed too: `serverOptions` in `new FJTPServer({ serverOptions })` goes to `net.Server`, and `socketConstructorOpts` in a client's `UDSInterfaceOptions` goes to `net.Socket`. The latter has no effect on a server.
+
+For TypeScript, the types `FJTPClientOptions`, `FJTPServerOptions`, `UDSInterfaceOptions`, `PayloadCodecOptions` and `FJTPConnection` (what `onConnection()` listeners receive) are exported.
+
 <h2>Closing</h2>
 
 ```js

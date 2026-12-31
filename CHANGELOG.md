@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.0 - 2026-12-30
+
+### Added
+
+- TypeScript types for the options (`FJTPClientOptions`, `FJTPServerOptions`, `UDSInterfaceOptions` and `PayloadCodecOptions`) and for the connections a server receives (`FJTPConnection`).
+- The README now covers timeouts, reconnecting and the main options.
+
 ## 3.1.0 - 2026-12-30
 
 ### Added
