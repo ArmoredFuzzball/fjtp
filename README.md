@@ -135,3 +135,12 @@ socket.connect(SOCKET_PATH, () => {
     });
 });
 ```
+
+<h2>Closing</h2>
+
+```js
+socket.close(); // disconnect a client
+server.close(() => console.log('Server closed')); // stop listening and disconnect all clients
+```
+
+On the server, calling `close()` on a connection disconnects only that client. All of these take effect at once: calls still waiting for a reply reject with `Connection closed`, and anything not fully sent yet is lost. To avoid that, wait for your calls to finish before closing. A closed client can connect again with `connect()`.

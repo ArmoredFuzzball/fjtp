@@ -86,6 +86,11 @@ export class FJTPClient {
     this.network.connect(path, connectionListener);
     return this;
   }
+
+  /** Disconnects at once. Calls that are still waiting reject with "Connection closed". */
+  public close(): void {
+    this.socket.destroy();
+  }
 }
 
 class FJTPConnection extends FJTPClient {
@@ -144,7 +149,7 @@ interface FJTPServerOptions {
 export class FJTPServer {
   public server: Server;
   private clientOptions?: FJTPClientOptions;
-  private connections = new WeakMap<Socket, FJTPConnection>();
+  private connections = new Map<Socket, FJTPConnection>(); // only open ones
   private probe?: Socket | undefined; // checks whether a server answers before listening
 
   constructor(options: FJTPServerOptions = {}, connectionListener?: (socket: FJTPConnection) => void) {
@@ -172,6 +177,7 @@ export class FJTPServer {
       if (!connection) {
         connection = new FJTPConnection(rawSocket, options);
         this.connections.set(rawSocket, connection);
+        rawSocket.on('close', () => this.connections.delete(rawSocket));
       }
       listener(connection);
     };
@@ -206,5 +212,12 @@ export class FJTPServer {
       listen();
     });
     return this;
+  }
+
+  /** Stops listening and disconnects all clients at once. The listener runs when that is done. */
+  public close(closeListener?: () => void): void {
+    if (closeListener) this.server.once('close', closeListener);
+    this.server.close();
+    for (const connection of this.connections.values()) connection.close();
   }
 }

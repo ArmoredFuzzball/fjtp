@@ -7,7 +7,7 @@ FJTP (`@armoredfuzzball/fjtp`) is a request/response RPC library for Node.js pro
 ## Commands
 
 ```sh
-npm run build                      # tsc: src/ -> dist/ (gitignored)
+npm run build                      # tsc: src/ -> dist/ (gitignored); npm publish runs it too
 npx tsc --noEmit                   # type-check only
 npx tsc --outDir test/build        # refresh the build that the socket tests and probes import
 npm test                           # refresh test/build, then run all tests
@@ -59,6 +59,8 @@ Wire format above the framing: requests are `[id, data]`; responses are `[id, re
 When the socket closes, all pending calls reject with `Connection closed`. `rpc()` rejects with `Not connected` when there is no connection, but calls made while still connecting must keep working. `UDSInterface.write` corks the socket for those until it connects: Node keeps the first uncorked message and the `connect()` callback of a failed attempt and uses them on a later connection, so `reset()` also removes that callback. On the client, `rpc()` reports every failure by rejecting, never by throwing. Timeouts are capped at 2^31 - 1 ms (about 24.8 days), the longest `setTimeout` supports, so `Infinity` means that. A client can reconnect with `connect()` once its connection is gone; while one is open or being made, `connect()` throws `Already connected or connecting`. `cleanUpConnection` drops the old connection's pending calls and half-received bytes, and runs from both `close` and `connect()`: when user code reconnects in an `error` handler, the old `close` event fires after the new connection has started and must not touch it. Reconnecting in an `end` handler throws too, because the socket is still open then.
 
 `FJTPConnection` (the server's side of a socket, not exported) extends `FJTPClient` but blocks `rpc` and `connect`. The inherited constructor creates a socket that is never used; the real one then replaces it in both `this.socket` and `this.network.socket`, which must stay the same. Listeners the inherited constructor adds stay on the discarded socket, so `cleanUpConnection` never runs on the server side, where nothing needs it. All `onConnection()` listeners share one `FJTPConnection` per socket (`connections` in `FJTPServer`), so the last `onRequest()` handler wins. A request that arrives before any handler is set is rejected with `No request handler`; without the sharing, a listener that sets no handler would reject requests meant for another.
+
+`close()` destroys sockets instead of ending them, so that a peer that has stopped reading cannot hold it up. The price is that replies not fully sent yet are lost. `FJTPServer.close()` relies on `connections` holding every open connection, so entries are removed only when their socket closes.
 
 Client and server must use the same `payloadCodecOptions`; nothing is negotiated. The codec constructor throws on options that would break every message: a `headerSize` below 4 (the length always takes 4 bytes) or not a whole number, and encodings that cannot carry JSON, such as `hex`. A server creates its codecs only when clients connect, so `wrapListener` also creates one up front; without that, bad options would crash the server on its first connection. On the server, `clientOptions` given to the `FJTPServer` constructor apply to every `onConnection()` handler unless that call passes its own, which replace them entirely. With several listeners, the options of the first one registered apply. The `ascii` encoding corrupts non-ASCII text.
 

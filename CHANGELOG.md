@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0 - 2026-12-30
+
+### Added
+
+- `close()` on clients, on servers and on the connections a server receives. A server's `close()` stops listening and also disconnects its clients, which `server.server.close()` does not do. Calls still waiting for a reply reject with `Connection closed`.
+
 ## 3.0.4 - 2026-12-30
 
 ### Fixed

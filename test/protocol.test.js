@@ -621,3 +621,66 @@ test('a second server on the same path is refused and the first keeps working', 
   client.connect(path);
   assert.equal(await client.rpc('who', 1000), 'first');
 });
+
+test('close() on a client fails its waiting calls and leaves it able to reconnect', async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer().onConnection(handleWith((message) => (message === 'wait' ? new Promise(() => {}) : message))).listen(path);
+  const client = new FJTPClient().on('error', () => {});
+  t.after(() => {
+    client.socket.destroy();
+    server.server.close();
+  });
+  await once(server.server, 'listening');
+  client.close(); // not connected yet, so nothing happens
+  client.connect(path);
+  assert.equal(await client.rpc('hello', 1000), 'hello');
+
+  const waiting = client.rpc('wait', 1000);
+  client.close();
+  client.close();
+  await assert.rejects(waiting, /^Error: Connection closed$/);
+  await assert.rejects(client.rpc('hello', 1000), /^Error: Not connected$/);
+  client.connect(path);
+  assert.equal(await client.rpc('hello again', 1000), 'hello again');
+});
+
+test('close() on a server disconnects its clients and frees the path', { timeout: 10_000 }, async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer().onConnection(handleWith((message) => (message === 'wait' ? new Promise(() => {}) : message))).listen(path);
+  const clients = [new FJTPClient(), new FJTPClient()];
+  t.after(() => {
+    for (const client of clients) client.socket.destroy();
+    server.server.close();
+  });
+  await once(server.server, 'listening');
+  for (const client of clients) client.on('error', () => {}).connect(path);
+  await Promise.all(clients.map((client) => client.rpc('hello', 1000)));
+
+  const waiting = clients.map((client) => client.rpc('wait', 5000));
+  const failed = Promise.all(waiting.map((call) => assert.rejects(call, /^Error: Connection closed$/)));
+  await new Promise((resolve) => server.close(resolve));
+  await failed;
+  await new Promise((resolve) => server.close(resolve)); // closing it again does no harm
+
+  server.listen(path);
+  await once(server.server, 'listening');
+  clients[0].connect(path);
+  assert.equal(await clients[0].rpc('hello again', 1000), 'hello again');
+});
+
+test('close() on a connection disconnects only that client', async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer().onConnection((connection) => {
+    connection.on('error', () => {});
+    connection.onRequest((message) => (message === 'leave' ? connection.close() : message));
+  }).listen(path);
+  const clients = [new FJTPClient(), new FJTPClient()];
+  t.after(() => {
+    for (const client of clients) client.socket.destroy();
+    server.server.close();
+  });
+  await once(server.server, 'listening');
+  for (const client of clients) client.on('error', () => {}).connect(path);
+  await assert.rejects(clients[0].rpc('leave', 1000), /^Error: Connection closed$/);
+  assert.equal(await clients[1].rpc('hello', 1000), 'hello');
+});
