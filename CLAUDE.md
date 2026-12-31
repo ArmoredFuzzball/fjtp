@@ -62,7 +62,7 @@ Client and server must use the same `payloadCodecOptions`; nothing is negotiated
 
 On Linux and macOS a killed server leaves its socket file behind. When one exists, `listen()` connects to it first and deletes it only on `ECONNREFUSED`, so in that case listening starts asynchronously. In every other case it calls `server.listen()` anyway: that reports `EADDRINUSE` for a running server, and lets `cluster` workers share one socket. Node doesn't know the server is starting while that check runs, so `probe` holds the check's connection: closing the server cancels it, and a second `listen()` throws `listen() was already called`.
 
-Pass the path to Node as `{ path }`, never on its own: `server.listen(undefined)` or `server.listen(48123)` opens a TCP port on every network interface.
+Pass the path to Node as `{ path }`, never on its own: `server.listen(undefined)` or `server.listen(48123)` opens a TCP port on every network interface, and `socket.connect('48123')` connects to one. For clients that is not enough: Node marks the socket as connecting before it checks the path, so a path that throws leaves it stuck. `FJTPClient.connect()` therefore checks the path itself first.
 
 ## Known issues
 

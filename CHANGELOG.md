@@ -1,10 +1,18 @@
 # Changelog
 
-## Unreleased
+## 3.0.3 - 2026-12-30
 
 ### Security
 
 - Messages no longer contain leftover memory when `headerSize` is above 4. The extra header bytes were never cleared, so they could hold parts of other messages, including those of other clients. The default `headerSize` of 4 is not affected. Each side only clears what it sends, so upgrade both clients and servers.
+- `connect()` no longer connects to a network port. Given a number, or text such as `'48123'`, the client connected to that TCP port on the same machine and sent its calls to whatever was listening there. A number now throws an error, and text is always treated as a socket path.
+
+If you used `connect()` with a port number on purpose, that no longer works: FJTP only connects to Unix sockets and Windows named pipes.
+
+### Fixed
+
+- A bad path, such as `null` or an empty string, no longer breaks the client for good. Before, every later `connect()` failed with `Already connected or connecting`. Now `connect()` throws `The socket path must be a non-empty string`, and you can try again with a correct path.
+- The callback given to a `connect(undefined)` that failed no longer runs when a later connection succeeds.
 
 ## 3.0.2 - 2026-12-30
 

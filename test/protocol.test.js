@@ -490,6 +490,43 @@ async function failToConnect(client, path, attempts, connectionListener) {
   }
 }
 
+test('a bad path is refused and the client can still connect', async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer().onConnection(handleWith((message) => message)).listen(path);
+  t.after(() => server.server.close());
+  await once(server.server, 'listening');
+
+  for (const badPath of [undefined, null, '', 99999, true]) {
+    const client = new FJTPClient().on('error', () => {});
+    t.after(() => client.socket.destroy());
+    let staleCalls = 0;
+    assert.throws(() => client.connect(badPath, () => staleCalls++), { message: 'The socket path must be a non-empty string' });
+    client.connect(path);
+    assert.equal(await client.rpc('hello', 1000), 'hello', `after ${badPath}`);
+    assert.equal(staleCalls, 0);
+  }
+});
+
+test('connect() never opens a network port', async (t) => {
+  let connections = 0;
+  const other = net.createServer((socket) => {
+    connections++;
+    socket.destroy();
+  }).listen(0, '127.0.0.1');
+  t.after(() => other.close());
+  await once(other, 'listening');
+  const { port } = other.address();
+
+  const client = new FJTPClient();
+  t.after(() => client.socket.destroy());
+  client.connect(String(port)); // text is a socket path, and none exists there
+  const [error] = await once(client.socket, 'error', { signal: AbortSignal.timeout(1000) });
+  assert.equal(error.code, 'ENOENT');
+  await once(client.socket, 'close');
+  assert.throws(() => client.connect(port), { message: 'The socket path must be a non-empty string' });
+  assert.equal(connections, 0);
+});
+
 test('the connect() callback runs once after failed attempts', async (t) => {
   const path = socketPath();
   const client = new FJTPClient().on('error', () => {});

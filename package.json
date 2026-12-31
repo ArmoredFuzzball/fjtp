@@ -1,7 +1,7 @@
 {
   "name": "@armoredfuzzball/fjtp",
   "description": "Node.js interprocess communication with JSON",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "type": "module",
   "main": "dist/protocol.js",
   "types": "dist/protocol.d.ts",

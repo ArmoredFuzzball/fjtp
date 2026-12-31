@@ -53,7 +53,7 @@ export default class UDSInterface {
 
   public connect(path: string, connectionListener?: () => void): this {
     this.connectionListener = connectionListener;
-    this.socket.connect(path, connectionListener);
+    this.socket.connect({ path }, connectionListener);
     return this;
   }
 }

@@ -80,6 +80,8 @@ export class FJTPClient {
   public connect(path: string, connectionListener?: () => void): this {
     const { connecting, pending } = this.socket;
     if (connecting || !pending) throw new Error('Already connected or connecting');
+    // Node would take a number for a network port, and some bad paths leave its socket stuck connecting
+    if (typeof path !== 'string' || !path) throw new TypeError('The socket path must be a non-empty string');
     this.cleanUpConnection(); // "close" may not have fired yet
     this.network.connect(path, connectionListener);
     return this;
