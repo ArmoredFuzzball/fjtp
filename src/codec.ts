@@ -34,24 +34,27 @@ export default class PayloadCodec {
     return out;
   }
 
-  public decode(chunk: Buffer, callback: (payload: string) => void) {
+  /** Stops early, keeping the rest, if the callback returns false. Call it with an empty chunk to continue. Returns false if it was stopped. */
+  public decode(chunk: Buffer, callback: (payload: string) => boolean | void): boolean {
     // collect chunks, and only join them once there is something to decode
-    this.chunks.push(chunk);
+    if (chunk.length > 0) this.chunks.push(chunk);
     this.received += chunk.length;
-    if (this.received < this.needed) return;
-    let buffer = this.chunks.length === 1 ? chunk : Buffer.concat(this.chunks, this.received);
+    if (this.received < this.needed) return true;
+    let buffer = this.chunks.length === 1 ? this.chunks[0]! : Buffer.concat(this.chunks, this.received);
     this.needed = this.HEADER_BYTES;
-    while (buffer.length >= this.HEADER_BYTES) {
+    let more = true;
+    while (more && buffer.length >= this.HEADER_BYTES) {
       const frameSize = this.HEADER_BYTES + buffer.readUInt32BE(0);
       if (buffer.length < frameSize) {
         this.needed = frameSize; // no full payload yet
         break;
       }
       const payloadBuf = buffer.subarray(this.HEADER_BYTES, frameSize);
-      callback(payloadBuf.toString(this.ENCODING));
+      more = callback(payloadBuf.toString(this.ENCODING)) !== false;
       buffer = buffer.subarray(frameSize);
     }
     this.chunks = buffer.length > 0 ? [buffer] : [];
     this.received = buffer.length;
+    return more;
   }
 }

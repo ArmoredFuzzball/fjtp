@@ -94,7 +94,7 @@ class FJTPConnection extends FJTPClient {
   constructor(socket: Socket, clientOptions: FJTPClientOptions = {}) {
     super(clientOptions);
     this.socket = this.network.socket = socket;
-    this.network.read(this.processRequest.bind(this));
+    this.network.read(this.processRequest.bind(this), true);
   }
 
   public override rpc(data: any, timeoutMs: number = 5000): Promise<any> {

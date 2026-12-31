@@ -6,6 +6,11 @@ export interface UDSInterfaceOptions {
   socketConstructorOpts?: SocketConstructorOpts;
 }
 
+// A server stops reading requests from a client that has this many bytes of replies waiting to be sent.
+const MAX_UNSENT = 2 ** 20;
+// Requests handled in one go. Their replies are only written afterwards, so more would run before any reply is counted.
+const BATCH_SIZE = 64;
+
 export default class UDSInterface {
   public socket: Socket;
   private codec: PayloadCodec;
@@ -28,20 +33,37 @@ export default class UDSInterface {
     this.socket.write(encoded);
   }
 
-  public read(listener: (payload: any) => void): void {
-    this.socket.on('data', (data: Buffer) => {
+  /** `limitUnsent` is only for servers. If both sides stopped reading, they would wait for each other forever. */
+  public read(listener: (payload: any) => void, limitUnsent = false): void {
+    let paused = false;
+    const tooMuchUnsent = () => this.socket.writableNeedDrain && this.socket.writableLength >= MAX_UNSENT;
+    const receive = (data: Buffer) => {
+      let count = 0;
       try {
-        this.codec.decode(data, (decoded) => {
-          if (this.socket.destroyed) return; // closed while handling an earlier message
+        const finished = this.codec.decode(data, (decoded) => {
+          if (this.socket.destroyed) return true; // closed while handling an earlier message
           const payload = JSON.parse(decoded);
           if (!Array.isArray(payload)) throw new TypeError('Message is not an array');
           listener(payload);
+          return !limitUnsent || (++count < BATCH_SIZE && !tooMuchUnsent());
         });
+        if (finished) return;
+        paused = true;
+        this.socket.pause();
+        setImmediate(proceed);
       } catch (error) {
         this.codec.reset();
         this.socket.destroy(new Error('Received an invalid message', { cause: error }));
       }
-    });
+    };
+    const proceed = () => {
+      if (!paused || tooMuchUnsent()) return; // "drain" calls this again
+      paused = false;
+      receive(Buffer.alloc(0)); // messages left from the last read
+      if (!paused) this.socket.resume();
+    };
+    this.socket.on('data', receive);
+    if (limitUnsent) this.socket.on('drain', proceed);
   }
 
   public reset(): void {

@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.4 - 2026-12-30
+
+### Fixed
+
+- A client that sends requests but doesn't read the replies no longer makes the server's memory grow without limit. Once 1 MB of replies is waiting for a client, the server stops reading that client's requests, and continues when the replies have been sent. Other clients are not affected. A large burst of requests to slow `async` handlers can still use a lot of memory, because they all start before the first reply is ready.
+
+FJTP clients need no changes. If you wrote your own client, it must read replies while it is still sending requests, or both sides can end up waiting for each other.
+
+### Faster
+
+- Servers handle many calls at once faster. In a test with 32 calls at once, 64 KB messages were about 1.1 times as fast, and 1 MB messages about 1.6 times.
+
 ## 3.0.3 - 2026-12-30
 
 ### Security

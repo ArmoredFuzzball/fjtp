@@ -110,3 +110,68 @@ test('server closes only the connection that sent a message too long for a strin
   });
   assert.deepEqual(await sendToServer(frame(body)), rejected);
 });
+
+// A client sends 500 requests at once and does not read the 20 KB replies for a while.
+async function checkUnreadReplies(t, handler) {
+  const path = socketPath();
+  let handled = 0;
+  const server = new FJTPServer().onConnection((connection) => {
+    connection.on('error', () => {});
+    connection.onRequest((message) => {
+      handled++;
+      return handler(message);
+    });
+  });
+  server.listen(path);
+  await once(server.server, 'listening');
+  const raw = net.connect(path).on('error', () => {});
+  t.after(() => {
+    raw.destroy();
+    server.server.close();
+  });
+  await once(raw, 'connect');
+  raw.pause();
+  raw.write(Buffer.concat(Array.from({ length: 500 }, (_, id) => frame(`[${id},${id}]`))));
+  while (handled === 0) await sleep(5);
+  await sleep(200);
+  assert.ok(handled < 200, `${handled} of 500 requests were handled while no reply was being read`);
+
+  // once the client reads again, it gets every reply in order
+  const expected = Buffer.concat(Array.from({ length: 500 }, (_, id) => frame(JSON.stringify([id, longReply(id)]))));
+  const chunks = [];
+  let received = 0;
+  await new Promise((resolve) => {
+    raw.on('data', (chunk) => {
+      chunks.push(chunk);
+      received += chunk.length;
+      if (received >= expected.length) resolve();
+    });
+    raw.resume();
+  });
+  assert.ok(Buffer.concat(chunks).equals(expected), 'replies are missing or out of order');
+}
+
+const longReply = (id) => `${id}`.padEnd(20_000, 'x');
+
+test('replies do not pile up on the server when a client stops reading', { timeout: 10_000 }, (t) => checkUnreadReplies(t, longReply));
+
+test('replies from async handlers do not pile up when a client stops reading', { timeout: 10_000 }, (t) => checkUnreadReplies(t, async (id) => longReply(id)));
+
+test('many large calls at once do not leave both sides waiting for each other', { timeout: 10_000 }, async (t) => {
+  const path = socketPath();
+  const server = new FJTPServer().onConnection((connection) => {
+    connection.on('error', () => {});
+    connection.onRequest((message) => message);
+  });
+  server.listen(path);
+  await once(server.server, 'listening');
+  const client = new FJTPClient().on('error', () => {});
+  t.after(() => {
+    client.socket.destroy();
+    server.server.close();
+  });
+  client.connect(path);
+  const messages = Array.from({ length: 50 }, (_, id) => `${id}`.padEnd(1_000_000, 'x'));
+  const replies = await Promise.all(messages.map((message) => client.rpc(message, 5000)));
+  assert.ok(replies.every((reply, id) => reply === messages[id]));
+});
