@@ -60,6 +60,8 @@ On Windows, Node.js uses named pipes instead of Unix Domain Sockets. The example
 const SOCKET_PATH = '\\\\.\\pipe\\my_socket';
 ```
 
+Unlike Unix Domain Sockets, named pipes can be reached from other computers through Windows file sharing. Windows permissions still apply: by default, only the user running the server, administrators and the SYSTEM account can send requests.
+
 <h2>Server Example</h2>
 
 ```js
@@ -94,6 +96,8 @@ server.onConnection((socket) => {
 // Listen for incoming connections
 server.listen(SOCKET_PATH, () => console.log(`Server listening on ${SOCKET_PATH}`));
 ```
+
+Always add an `error` listener to each connection, as above. Without one, a client that disconnects abruptly can crash the server.
 
 Request handlers can also be `async`. The client receives the resolved value, or an error if the promise rejects. Requests can overlap, so a slow handler does not hold up later ones:
 
